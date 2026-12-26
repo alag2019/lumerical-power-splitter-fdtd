@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper below."
+title: "Lumerical FDTD: power splitters with free-form junctions"
+type: software
+authors:
+  - family-names: "Alagappan"
+    given-names: "Gandhi"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Alagappan"
+      given-names: "G."
+    - family-names: "Png"
+      given-names: "C. E."
+  title: "Deep learning accelerated discovery of photonic power dividers"
+  journal: "Nanophotonics"
+  volume: 12
+  start: "1255"
+  year: 2023
+  doi: "10.1515/nanoph-2022-0715"

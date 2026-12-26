@@ -1,0 +1,271 @@
+#clear;
+filename = 'pd_1.fsp';
+load(filename);
+deleteall;
+#---------------------------------------------------------------------------------------------
+a = 1e-6;
+height = 0.22*a;
+w = 0.5*a;
+pol = 'TE';
+#---------------------------------------------------------------------------------------------
+background_index = 1.45;
+sx = 6*a;
+sy = 6*a;
+D = 0.2*a;
+spos = -2*a;
+YM = a;
+#Laa = [1.6:0.2:4.0];
+Laa = [2.4:0.2:4.0];
+#Laa = [2.0,3.0];
+
+#mat1 = "SiN - Alag";
+mat1 = "Si (Silicon) - Palik";
+
+for (iL = 1:1:length(Laa))
+{
+deleteall;
+
+L = Laa(iL)*a;
+
+xmin = -2.5*a;
+xmax = L + sx + 1.5*a;
+ymin = -5*a;
+ymax = 5*a;
+zmin = -0.5*8*height;
+zmax = 0.5*8*height;
+#---------------------------------------------------------------------------------------------
+#FDTD
+#---------------------------------------------------------------------------------------------
+sim_time = 2000*1e-15;
+mesh_accuracy = 3;
+fdtd_z_span = 8*height;
+mode_selection = 'fundamental ' +pol+ ' mode';
+#-----------------------------------------------------
+# Source
+#-----------------------------------------------------
+lam_c = 1.55*a;
+source_monitor_yspan = 6*w;
+source_monitor_zspan = 6*height;
+dlam = 0.01*a;
+#-----------------------------------------------------------------------------------------------------------------------
+addrect;
+set("name","iwg");
+set("x min",-10*a);
+set("x max",0);
+set("y",0);
+set("y span",w);
+set("z",0);
+set("z span",height);
+set("material",mat1);
+
+addobject('s_bend_wg');
+set("x",L);
+set("y",0.5*w + 0.5*D);
+set("z",0);
+set("base width",w);
+set("base height",height);
+set("material",mat1);
+set("x span",sx);
+#set("y span",0.5*sy); #LINUX
+set("y span",sy);
+
+addrect;
+set("name","owg1");
+set("x min",L+sx);
+set("x max",L+sx+20*a);
+set("y",0.5*sy + 0.5*D + 0.5*w);
+set("y span",w);
+set("z",0);
+set("z span",height);
+set("material",mat1);
+
+addobject('s_bend_wg');
+set("x",L);
+set("y",-0.5*w - 0.5*D);
+set("z",0);
+set("base width",w);
+set("base height",height);
+set("material",mat1);
+set("x span",sx);
+#set("y span",-0.5*sy); #LINUX
+set("y span",-sy);
+
+addrect;
+set("name","owg2");
+set("x min",L+sx);
+set("x max",L+sx+20*a);
+set("y",-0.5*sy - 0.5*D - 0.5*w);
+set("y span",w);
+set("z",0);
+set("z span",height);
+set("material",mat1);
+
+
+addmesh;
+set("name","finemesh");
+set("x min",0);
+set("x max",L);
+set("y",0);
+set("y span",2.1*YM);
+set("z span",height);
+set("dx",0.025*a);
+set("dy",0.025*a);
+set("dz",0.025*a);
+#set("dx",0.05*a);
+#set("dy",0.05*a);
+#set("dz",0.05*a);
+
+#-----------------------------------------------------------------------------------------------------------------------
+addfdtd;
+set("x min",xmin);
+set("x max",xmax);
+set("y min",ymin);
+set("y max",ymax);
+set("z min",zmin);
+set("z max",zmax);
+if (pol == 'TE')
+{
+#set("y min bc","Anti-Symmetric");
+set("z min bc","Symmetric");
+}
+if (pol == 'TM')
+{
+#set("y min bc","Symmetric");
+set("z min bc","Anti-Symmetric");
+}
+set("simulation time",sim_time);
+set("background index",background_index);
+set("mesh accuracy",2);
+
+
+
+addmode;
+set("x",spos);
+set("y",0);
+set("y span",source_monitor_yspan);
+set("z",0);
+set("z span",source_monitor_zspan);
+set("mode selection",mode_selection);
+set("center wavelength",lam_c);
+set("wavelength span",dlam);
+
+
+addpower;
+set("name","mon_top");
+set("monitor type","2D X-normal");
+set("x",L+sx+a);
+set("y",0.5*sy + 0.5*D + 0.5*w);
+set("y span",source_monitor_yspan);
+set("z",0);
+set("z span",source_monitor_zspan);
+set("override global monitor settings",1);
+set("frequency points",1);
+
+addpower;
+set("name","mon_bot");
+set("monitor type","2D X-normal");
+set("x",L+sx+a);
+set("y",-0.5*sy - 0.5*D - 0.5*w);
+set("y span",source_monitor_yspan);
+set("z",0);
+set("z span",source_monitor_zspan);
+set("override global monitor settings",1);
+set("frequency points",1);	
+
+addpower;
+set("name","xy_profile");
+set("monitor type","2D Z-normal");
+set("x min",xmin);
+set("x max",xmax);
+set("y min",ymin);
+set("y max",ymax);
+set("z",0);
+set("override global monitor settings",1);
+set("frequency points",1);
+
+#-----------------------------------------------------------------------------------------------------------------------
+for (ipp = 1)
+{
+for (nnvar = 1)
+{
+ifile = 'data\input_matlab_reg_'+num2str(nnvar)+'.mat';
+matlabload(ifile);
+
+resolution = 100;
+S = size(htopa);
+NG = S(1);
+nstrip = S(2);
+
+T_top = matrix(1,NG);
+T_bot = matrix(1,NG);
+lam_top = matrix(1,NG);
+lam_bot = matrix(1,NG);
+
+
+for (i = 1:NG)
+#for (i = 1:1)
+{
+htop = htopa(i,1:nstrip)*a;
+hbot = hbota(i,1:nstrip)*a;
+htop(1) = 0.5*w;
+htop(nstrip) = w + 0.5*D;
+
+
+hbot(1) = htop(1);
+hbot(2) = htop(2) ;
+hbot(nstrip) = htop(nstrip);
+
+
+
+x_original = linspace(0,L,nstrip);
+x = linspace(0,L,resolution);
+htop_spl = spline(htop,x_original,x);
+hbot_spl = spline(hbot,x_original,x);
+x_positions = [x;flip(x,1)];
+y_positions = [htop_spl;flip(-hbot_spl,1)];
+V=[x_positions,y_positions];
+addpoly;
+set("x",0);
+set("y",0);
+set("z span",height);
+set("vertices",V);
+set("material",mat1);
+#----------------------------------------
+addring;
+set("name","ring");
+set("x",L);
+set("y",0);
+set("z",0);
+set("z span",height);
+set("index",1.45);
+set("outer radius",0.1*a);
+set("inner radius",0*a);
+set("theta start",89);
+set("theta stop",271);
+set("material",mat1);
+#----------------------------------------
+?i;
+run;
+mon_top = getresult("mon_top",'T');
+T_top(i) = mon_top.T(1);
+lam_top(i) = mon_top.lambda(1)/a;
+T_bot(i) = T_top(i);
+lam_bot(i) = lam_top(i);
+
+switchtolayout;
+save(filename);
+select('polygon');
+delete;
+select('ring');
+delete;
+ofile = 'data\output2_'+pol+'_L'+num2str(1000*L/a)+'_w'+num2str(10000*w/a)+'_h'+num2str(10000*height/a)+'.mat';
+matlabsave(ofile,T_top,T_bot,lam_top,lam_bot,htopa,hbota);
+}
+matlabsave(ofile,T_top,T_bot,lam_top,lam_bot,htopa,hbota);
+?ofile;
+}
+}
+?iL;
+save(filename);
+}
+

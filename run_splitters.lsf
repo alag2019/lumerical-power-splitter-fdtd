@@ -1,0 +1,31 @@
+# Lumerical FDTD: output powers of 1 x 2 silicon splitters with spline-shaped junctions.
+# First run make_inputs('input.mat',0.25:0.05:1,1) in MATLAB, then this script in FDTD.
+clear; newproject;
+um = 1e-6;
+w = 0.5*um;  height = 0.22*um;  D = 0.2*um;  L = 2.0*um;  pol = "TE";      # geometry
+nclad = 1.45;  mat = "Si (Silicon) - Palik";  lam_c = 1.55*um;
+sx = 6*um;  sy = 6*um;                                                    # output S-bends
+matlabload("input.mat");  S = size(htopa);  NG = S(1);  np = S(2)+2;      # shapes (um)
+T_top = matrix(NG);  T_bot = matrix(NG);
+addrect; set("name","in"); set("x min",-10*um); set("x max",0); set("y",0); set("y span",w); set("z",0); set("z span",height); set("material",mat);
+for (sg = [1,-1]) {
+    addobject("s_bend_wg"); set("x",L); set("y",sg*(0.5*w+0.5*D)); set("z",0); set("base width",w); set("base height",height); set("material",mat); set("x span",sx); set("y span",sg*sy);
+    addrect; set("name","out"); set("x min",L+sx); set("x max",L+sx+20*um); set("y",sg*(0.5*sy+0.5*D+0.5*w)); set("y span",w); set("z",0); set("z span",height); set("material",mat);
+}
+addmesh; set("x min",0); set("x max",L); set("y",0); set("y span",2.1*um); set("z",0); set("z span",height); set("dx",0.025*um); set("dy",0.025*um); set("dz",0.025*um);
+addfdtd; set("x min",-2.5*um); set("x max",L+sx+1.5*um); set("y",0); set("y span",10*um); set("z",0); set("z span",8*height); set("background index",nclad); set("simulation time",2000e-15); set("mesh accuracy",2);
+if (pol == "TE") { set("z min bc","Symmetric"); } else { set("z min bc","Anti-Symmetric"); }
+addmode; set("injection axis","x-axis"); set("x",-2*um); set("y",0); set("y span",6*w); set("z",0); set("z span",6*height); set("mode selection","fundamental "+pol+" mode"); set("center wavelength",lam_c); set("wavelength span",0.01*um);
+setglobalmonitor("frequency points",1);
+addpower; set("name","top"); set("monitor type","2D X-normal"); set("x",L+sx+um); set("y",0.5*sy+0.5*D+0.5*w);  set("y span",6*w); set("z",0); set("z span",6*height);
+addpower; set("name","bot"); set("monitor type","2D X-normal"); set("x",L+sx+um); set("y",-0.5*sy-0.5*D-0.5*w); set("y span",6*w); set("z",0); set("z span",6*height);
+x0 = linspace(0,L,np);  x = linspace(0,L,100);  save("splitter");
+for (i = 1:NG) {
+    ht = matrix(np);  hb = matrix(np);  ht(1) = 0.5*w;  hb(1) = 0.5*w;  ht(np) = w+0.5*D;  hb(np) = w+0.5*D;
+    for (j = 2:np-1) { ht(j) = htopa(i,j-1)*um;  hb(j) = hbota(i,j-1)*um; }
+    ya = spline(ht,x0,x);  yb = spline(hb,x0,x);
+    addpoly; set("name","junction"); set("x",0); set("y",0); set("z",0); set("z span",height); set("vertices",[[x;flip(x,1)],[ya;flip(-yb,1)]]); set("material",mat);
+    run;  T = getresult("top","T");  T_top(i) = T.T(1);  T = getresult("bot","T");  T_bot(i) = T.T(1);
+    switchtolayout;  select("junction");  delete;
+    matlabsave("splitter_results",T_top,T_bot,htopa,hbota,L,w,D,height);  ?i;
+}
